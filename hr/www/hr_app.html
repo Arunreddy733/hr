@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>HR</title>
+		<link rel="icon" href="/assets/hr/frontend/favicon.svg" />
+		<script type="module" crossorigin src="/assets/hr/frontend/assets/index.js"></script>
+		<link rel="stylesheet" crossorigin href="/assets/hr/frontend/assets/index.css">
+	</head>
+	<body>
+		<div id="root"></div>
+
+		<script>
+			window.csrf_token = "{{ csrf_token }}";
+			window.site_name = "{{ boot.site_name }}";
+		</script>
+	</body>
+</html>

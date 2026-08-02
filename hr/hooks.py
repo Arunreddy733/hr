@@ -5,6 +5,22 @@ app_description = "Custom HR module frontend for hrms"
 app_email = "sspl.3101@gmail.com"
 app_license = "mit"
 
+# HR Manager needs real DocType permission on the core "Data Import" doctype to run the
+# Employee-Checkin-only Data Import flow (frontend restricts it to that one reference
+# doctype, but Frappe's own `form_start_import` checks `check_permission("write")` on the
+# Data Import doctype itself before that). Added via Custom DocPerm (the standard way to
+# extend a core doctype's permissions from a custom app without touching its own .json) —
+# fixture here so this survives a fresh `bench migrate` / site rebuild rather than only
+# existing as a one-off DB row from this session.
+fixtures = [
+	{"doctype": "Custom DocPerm", "filters": [["parent", "=", "Data Import"], ["role", "=", "HR Manager"]]},
+	# Several stock doctypes ship with change-tracking off (Payroll Entry, Salary Slip,
+	# Expense Claim, Leave Application, ...), which leaves the SPA's Activity Log empty for
+	# them — these Property Setters turn `track_changes` on so every doctype the app exposes
+	# writes Version records.
+	{"doctype": "Property Setter", "filters": [["property", "=", "track_changes"]]},
+]
+
 # Apps
 # ------------------
 
@@ -63,6 +79,16 @@ app_license = "mit"
 # role_home_page = {
 # 	"Role": "home_page"
 # }
+
+# Website Route Rules
+# --------------------
+# Serves the React SPA at /hr-app (NOT /hr — that URL is already claimed by
+# the hrms app's own "roster" Vue frontend; using /hr here would collide with it).
+
+website_route_rules = [
+	{"from_route": "/hr-app", "to_route": "hr_app"},
+	{"from_route": "/hr-app/<path:app_path>", "to_route": "hr_app"},
+]
 
 # Generators
 # ----------
@@ -137,13 +163,39 @@ app_license = "mit"
 # ---------------
 # Hook on document methods and events
 
-# doc_events = {
-# 	"*": {
-# 		"on_update": "method",
-# 		"on_cancel": "method",
-# 		"on_trash": "method"
-# 	}
-# }
+# HRMS's own `PWANotificationsMixin` only wires notification-bell events for Leave
+# Application / Expense Claim / Shift Request. These add the same "raised for approval" /
+# "resolved" pattern for the doctypes this app's SPA also has an approve/reject or
+# create flow for, so every workflow step surfaces a clickable notification.
+doc_events = {
+	"Attendance Request": {
+		"after_insert": "hr.notifications.on_attendance_request_created",
+		"on_submit": "hr.notifications.on_attendance_request_resolved",
+		"on_cancel": "hr.notifications.on_attendance_request_resolved",
+	},
+	"Appraisal": {
+		"after_insert": "hr.notifications.on_appraisal_created",
+		"on_submit": "hr.notifications.on_appraisal_submitted",
+	},
+	"Shift Assignment": {
+		"after_insert": "hr.notifications.on_shift_assignment_created",
+	},
+	"Interview": {
+		"on_update": "hr.notifications.on_interview_scheduled",
+	},
+	"Leave Allocation": {
+		"on_submit": "hr.notifications.on_leave_allocation_submitted",
+	},
+	"Salary Slip": {
+		"on_submit": "hr.notifications.on_salary_slip_submitted",
+	},
+	"Attendance": {
+		"on_submit": "hr.notifications.on_attendance_submitted",
+	},
+	"Job Applicant": {
+		"on_update": "hr.notifications.on_job_applicant_status_changed",
+	},
+}
 
 # Scheduled Tasks
 # ---------------
